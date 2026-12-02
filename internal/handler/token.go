@@ -107,7 +107,7 @@ func HandlingToken(ctx context.Context, tokenDetails *operations.TokenDetails, s
 	}
 
 	logger.Info("Generating artifactory token")
-	tokenDetails.Username, tokenDetails.Token, err = createArtifactoryToken(ctx, request, tokenDetails.ArtifactoryUrl, maxTTL, &secretRotator.Spec.Security, secretRotator.Name)
+	tokenDetails.Username, tokenDetails.Token, err = createArtifactoryToken(ctx, request, tokenDetails.ArtifactoryUrl, tokenDetails.IAMRoleAwsRegion, maxTTL, &secretRotator.Spec.Security, secretRotator.Name)
 	if err != nil {
 		recorder.Eventf(secretRotator, "Warning", "Misconfiguration",
 			fmt.Sprintf("could not get artifactory Token, notice we might ran into expired tokens if this persists, error was %s", err.Error()))
@@ -117,7 +117,7 @@ func HandlingToken(ctx context.Context, tokenDetails *operations.TokenDetails, s
 }
 
 // createArtifactoryToken triggers a call against to retrieve JFrog access token
-func createArtifactoryToken(ctx context.Context, request *http.Request, artifactoryUrl string, secretTTL *int32, securityDetails *jfrogv1alpha1.SecurityDetails, secretRotatorName string) (string, string, error) {
+func createArtifactoryToken(ctx context.Context, request *http.Request, artifactoryUrl string, region string, secretTTL *int32, securityDetails *jfrogv1alpha1.SecurityDetails, secretRotatorName string) (string, string, error) {
 	logger := log.FromContext(ctx)
 	url := fmt.Sprintf("%s%s%s", "https://", artifactoryUrl, tokenEndpoint)
 	requestBody := fmt.Sprintf("%s%d%s", "{\"expires_in\": ", *secretTTL, "}")
@@ -126,6 +126,9 @@ func createArtifactoryToken(ctx context.Context, request *http.Request, artifact
 	if err != nil {
 		return "", "", &operations.ReconcileError{Message: "Error constructing artifactory request", Cause: err, RetryIn: 1 * time.Minute}
 	}
+	query := req.URL.Query()
+	query.Set("region", region)
+	req.URL.RawQuery = query.Encode()
 
 	// Set headers if needed
 	req.Header.Set("Content-Type", "application/json")

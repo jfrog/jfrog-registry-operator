@@ -1,6 +1,10 @@
 # JFrog Secret Rotator Operator Chart Changelog
 All changes to this chart will be documented in this file.
 
+## [3.1.4] - Dec 02, 2026
+* Resolve regional STS endpoints for IRSA and EKS Pod Identity request signing, including AWS China endpoints.
+* Pass the selected AWS region to JFrog Access when requesting tokens so validation uses the matching regional STS endpoint, fixing AWS China token exchange.
+
 ## [3.1.3] - Aug 25, 2026
 * Bumping Golang (`1.26.0` to `1.26.7`) and dependency versions
 * Fixed SCA findings:
