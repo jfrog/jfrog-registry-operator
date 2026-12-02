@@ -1,9 +1,13 @@
 package handler
 
 import (
+	jfrogv1alpha1 "artifactory-secrets-rotator/api/v1alpha1"
 	controllers2 "artifactory-secrets-rotator/internal/sign"
 	"context"
+	"encoding/json"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -35,6 +39,32 @@ func TestSignedCallerIdentityRequest(t *testing.T) {
 			assert.Contains(t, req.Header.Get("Authorization"), "AWS4-ECDSA-P256-SHA256 ")
 			assert.Contains(t, req.Header.Get("Authorization"), "SignedHeaders=host;")
 			assert.Equal(t, "test-session-token", req.Header.Get("X-Amz-Security-Token"))
+
+			server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				assert.Equal(t, http.MethodPost, r.Method)
+				assert.Equal(t, "/access/api/v1/aws/token", r.URL.Path)
+				assert.Equal(t, tt.region, r.URL.Query().Get("region"))
+				assert.Equal(t, req.Header.Get("Authorization"), r.Header.Get("Authorization"))
+				assert.Equal(t, "test-session-token", r.Header.Get("X-Amz-Security-Token"))
+				assert.Equal(t, "application/json", r.Header.Get("Content-Type"))
+				var body struct {
+					ExpiresIn int `json:"expires_in"`
+				}
+				assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+				assert.Equal(t, 10800, body.ExpiresIn)
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"username":"test-user","access_token":"test-token"}`))
+			}))
+			defer server.Close()
+
+			ttl := int32(10800)
+			username, token, err := createArtifactoryToken(
+				context.Background(), req, strings.TrimPrefix(server.URL, "https://"), tt.region,
+				&ttl, &jfrogv1alpha1.SecurityDetails{Enabled: true, InsecureSkipVerify: true}, "test-rotator",
+			)
+			require.NoError(t, err)
+			assert.Equal(t, "test-user", username)
+			assert.Equal(t, "test-token", token)
 		})
 	}
 }

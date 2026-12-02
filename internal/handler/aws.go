@@ -161,6 +161,8 @@ func GetSignedRequestAndHandleRoleMaxSession(ctx context.Context, roleArn string
 			"durationSeconds", *tokenDetails.RoleMaxSessionDuration)
 	}
 
+	// Pass the resolved STS region back to the Access token request through the existing token details.
+	tokenDetails.IAMRoleAwsRegion = cfg.Region
 	return req, nil
 }
 
